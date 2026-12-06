@@ -4,7 +4,13 @@ import torch
 from torch import nn
 from .networks import initialize, mlp
 from .hybrid_simplex import concentration_from_raw
-from .lite_observation import LOWER_DIM, UPPER_DIM, TERMINAL_DIM, GLOBAL_DIM
+import os
+from .lite_observation import LOWER_DIM, UPPER_DIM, TERMINAL_DIM, GLOBAL_DIM, active_rows
+
+# Dual-timescale revision: mask inert (empty) action rows in the lower Q/actor,
+# and optionally separate state value V(s) from per-slot action advantage A(s,a).
+ROW_MASK = os.environ.get('P2_ROW_MASK', '1') == '1'
+DUELING = os.environ.get('P2_DUELING', '1') == '1'
 
 
 class LiteEncoder(nn.Module):
@@ -74,7 +80,11 @@ class LiteQ(VectorNetwork):
         self.encoder = LiteEncoder()
         self.head = mlp(LOWER_DIM + 36, 256, 256, 1)
         initialize(self)
-        nn.init.orthogonal_(self.head[-1].weight, 1.)
+        nn.init.orthogonal_(self.head[-1].weight, 0.05 if DUELING else 1.)
+        if DUELING:
+            self.v_head = mlp(LOWER_DIM, 256, 256, 1)
+            initialize(self.v_head)
+            nn.init.orthogonal_(self.v_head[-1].weight, 1.)
         self.last_action_cast_error = 0.
 
     def encode_batch(self, states):
@@ -85,10 +95,19 @@ class LiteQ(VectorNetwork):
 
     def value_features(self, encoded, features, projected=None):
         projected = self.state_projection(encoded) if projected is None else projected
-        if features.ndim == 3:
-            projected = projected[:, None]
+        if ROW_MASK:
+            # Actions of rows without tasks to split have no physical effect;
+            # hide them so Q cannot fit noise on inert action dimensions.
+            rows = active_rows(encoded).repeat_interleave(3, dim=-1)
+            mask = torch.cat((rows, rows), dim=-1)
+            features = features * (mask[:, None] if features.ndim == 3 else mask)
+        proj = projected[:, None] if features.ndim == 3 else projected
         action = nn.functional.linear(features, self.head[0].weight[:, LOWER_DIM:])
-        return self.head[1:](projected + action).squeeze(-1)
+        adv = self.head[1:](proj + action).squeeze(-1)
+        if not DUELING:
+            return adv
+        offset = self.v_head(encoded).squeeze(-1) - self.head[1:](projected).squeeze(-1)
+        return (offset[:, None] if features.ndim == 3 else offset) + adv
 
 
 class LiteUpperActor(VectorNetwork):

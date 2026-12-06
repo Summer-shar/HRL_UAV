@@ -1,0 +1,59 @@
+{
+  "truncated_delay_s": 0.5795349692904289,
+  "cost_per_s": 5.796708215430492,
+  "weighted_completed_delay_s": 0.5796270336859161,
+  "unfinished_rate": 0.0010201107548819587,
+  "unfinished_parents": 21,
+  "energy_w_total": 349.7182237852621,
+  "energy_w": {
+    "upload": 0.71568323164592,
+    "u2u": 0.32089746316054346,
+    "cpu": 236.62689572865347,
+    "propulsion": 112.05474736180216
+  },
+  "energy_w_compute_comm": 237.66347642345994,
+  "stage_delay_s": {
+    "upload": 0.3232791179572351,
+    "ready": 0.046761356413713505,
+    "u2u": 0.011011576236166517,
+    "cpu": 0.19848291868331133
+  },
+  "seconds": 900.0,
+  "mean_terminal_to_uav_m": 170.80113926784998,
+  "event_sha256": "1b22bf8671977f2783f4161c80227cbdd4bf0d73413cae293dfa1abac446255f",
+  "high_mean_delay_ms": 435.5807263574255,
+  "low_mean_delay_ms": 1113.6439378790908,
+  "high_completed_p95_s": 1.0,
+  "low_completed_p95_s": 2.5,
+  "high_unfinished": 2,
+  "low_unfinished": 19,
+  "high_truncated_delay_s": 0.4354960460100748,
+  "low_truncated_delay_s": 1.1130408733856934,
+  "high_arrived": 5564,
+  "low_arrived": 15022,
+  "high_completed": 5562,
+  "low_completed": 15003,
+  "high_completion_rate": 0.9996405463695184,
+  "low_completion_rate": 0.9987351883903608,
+  "seed": 4101,
+  "variant": "mixed",
+  "terminals_per_region": 13,
+  "split": "test",
+  "scenario": 59,
+  "wall_seconds": 27.87497169999915,
+  "cycles_by_destination": [
+    0.288318304000738,
+    0.37366929541051946,
+    0.3380124005887425
+  ],
+  "cycles_by_source": [
+    0.40339466666666685,
+    0.16085955555555548,
+    0.4357457777777777
+  ],
+  "offloaded_fraction": 0.2653914733523294,
+  "uav_path_m": 443.6245939559315,
+  "cpu_ghz": 10.0,
+  "u2u_mhz": 3.0,
+  "load": 1.0
+}

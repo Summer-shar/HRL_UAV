@@ -47,8 +47,13 @@ PPO_BASELINES = {'TFOO': 'cvx', 'TOO': 'equal', 'NC': 'local'}
 STAGE = dict(M1=1, M2=2, M3=3, HoverSAC=4, PPO=2)
 BUDGET = dict(M1=200, M2=400, M3=100, HoverSAC=100, PPO=400)
 UPPER_INITIAL_STD = 0.5            # was 0.15 in v2.4.0 (lite_networks.py:101)
-ALPHA_M1 = ((100, 0.005), (200, 0.0025))   # (last episode, alpha)
-ACTOR_FROZEN_EPISODES = dict(M1=2)  # M3 / HoverSAC: see FINETUNE_RECIPES
+def _alpha_schedule(text):
+    a1, a2 = (float(x) for x in text.split(','))
+    return ((100, a1), (200, a2))
+
+
+ALPHA_M1 = _alpha_schedule(os.environ.get('P2_ALPHA_M1', '0.002,0.002'))   # (last episode, alpha)
+ACTOR_FROZEN_EPISODES = dict(M1=int(os.environ.get('P2_FROZEN_M1', '10')))  # M3 / HoverSAC: see FINETUNE_RECIPES
 
 # Fine-tuning recipe of the two SAC fine-tuning stages (M3 and HoverSAC; M1,
 # M2 and the PPO baselines do not depend on it).  The recipe is a property of
@@ -62,7 +67,8 @@ ACTOR_FROZEN_EPISODES = dict(M1=2)  # M3 / HoverSAC: see FINETUNE_RECIPES
 #       smaller actor steps, longer critic-only warm-up after the replay flush.
 FINETUNE_RECIPES = {
     'v1': dict(alpha=0.0005, actor_lr=1e-4, actor_frozen_episodes=3),
-    'v2': dict(alpha=0.0025, actor_lr=3e-5, actor_frozen_episodes=10),
+    'v2': dict(alpha=0.0015, actor_lr=1.5e-5, actor_frozen_episodes=10),
+    'v3': dict(alpha=0.002, actor_lr=1e-5, actor_frozen_episodes=15),
 }
 ALPHA_FINETUNE = FINETUNE_RECIPES['v1']['alpha']   # kept for old imports; use finetune(root)
 UPPER_CANDIDATES = (100, 200, 300, 400)    # PPO checkpoints considered on dev
@@ -185,7 +191,7 @@ def read_json(path):
 def load_config():
     """Same checks as hrl_v2.run.read_config, without importing torch."""
     config = read_json(CONFIG_PATH)
-    if config.get('encoder') != 'lite' or config.get('observation_version') != 'lite_110_729_v2_2_1':
+    if config.get('encoder') != 'lite' or config.get('observation_version') not in ('lite_110_729_v2_2_1', 'lite_80_405_dual_v1'):
         raise ValueError('Expected the v2.4.0 Lite configuration')
     return config
 

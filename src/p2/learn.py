@@ -157,7 +157,8 @@ def _sac_policy(name, learner, streams, seed, episode):
     raise ValueError(name)
 
 
-def train_sac_stage(name, seed, root, *, smoke=False, init_paths=None, stop_after=None):
+def train_sac_stage(name, seed, root, *, smoke=False, init_paths=None, stop_after=None,
+                    terminals_cycle=None):
     """Train one SAC stage. init_paths: dict(m1=..., upper=...) for M3/HoverSAC.
     stop_after: run only the first episodes and write no final state (run.py verify)."""
     budget, _, lower_candidates = budgets(smoke)
@@ -169,15 +170,23 @@ def train_sac_stage(name, seed, root, *, smoke=False, init_paths=None, stop_afte
         return
     config, scene = C.load_config(), C.load_scene(root)
     clk = C.clocks(scene, smoke)
+    if terminals_cycle:
+        if name != 'M3' or C.scene_override(root):
+            raise ValueError('Terminal cycling requires M3 with a nominal output root')
+        scenes = {count: C.scaled_scene(scene, terminals=count) for count in set(terminals_cycle)}
+        clocks = {count: C.clocks(value, smoke) for count, value in scenes.items()}
     device = device_setup()
     learner = proposed_learner(seed, device, config)
     recipe = C.finetune(root, smoke, episodes) if name in ('M3', 'HoverSAC') else None
     contract_path = rd/'contract.json'
     if recipe is not None and contract_path.exists():
-        started_with = C.read_json(contract_path).get('finetune', dict(recipe='v1'))
+        contract = C.read_json(contract_path)
+        started_with = contract.get('finetune', dict(recipe='v1'))
         if started_with.get('recipe') != recipe['recipe']:
             raise RuntimeError(f'{rd} was started with fine-tuning recipe {started_with.get("recipe")}, '
                                f'this output root uses {recipe["recipe"]}; use a separate --out')
+        if contract.get('terminals_cycle') != (list(terminals_cycle) if terminals_cycle else None):
+            raise RuntimeError(f'{rd} was started with a different terminal schedule')
     replay, completed = Replay(), 0
     state_path = rd/'state.pt'
     if state_path.exists():
@@ -196,13 +205,27 @@ def train_sac_stage(name, seed, root, *, smoke=False, init_paths=None, stop_afte
             alpha=('M1 schedule '+str(C.ALPHA_M1)) if name == 'M1' else recipe['alpha'],
             actor_frozen_episodes=C.ACTOR_FROZEN_EPISODES['M1'] if name == 'M1' else recipe['actor_frozen_episodes'],
             finetune=recipe, upper_initial_std=C.UPPER_INITIAL_STD,
+            **({'terminals_cycle': terminals_cycle} if terminals_cycle else {}),
             training_scenarios=f'derive(seed, stage={C.STAGE[name]}, 0, episode)',
             parameter_hashes=_hashes(learner), device=str(device), torch=torch.__version__))
+    if terminals_cycle:
+        log = rd/'train.jsonl'
+        if log.exists():
+            lines = log.read_text(encoding='utf-8').splitlines(keepends=True)
+            if len(lines) < completed:
+                raise RuntimeError(f'{log} is missing episodes from the saved training state')
+            if len(lines) > completed:
+                trimmed = log.with_suffix('.resume.tmp')
+                trimmed.write_text(''.join(lines[:completed]), encoding='utf-8')
+                trimmed.replace(log)
     if recipe is not None:
         # The learner state loaded from M1 (or a snapshot) carries its Adam
         # param_groups; the recipe's actor step size overrides the stored lr.
         for group in learner.sac.actor_optimizer.param_groups:
             group['lr'] = recipe['actor_lr']
+    elif os.environ.get('P2_ACTOR_LR'):
+        for group in learner.sac.actor_optimizer.param_groups:
+            group['lr'] = float(os.environ['P2_ACTOR_LR'])
     frozen_upper = parameter_hash(learner.ppo.actor) if name == 'M3' else None
     version = dict(M1='explore-v1', M3='m2-selected-deterministic', HoverSAC='hover-0')[name]
     if replay.upper_version != version:
@@ -213,7 +236,11 @@ def train_sac_stage(name, seed, root, *, smoke=False, init_paths=None, stop_afte
             return
         started = time.perf_counter()
         streams = Streams(seed, stage, 0, n)
-        adapter = perf.TrainingAdapter(scene, timing=clk)
+        if terminals_cycle:
+            count = terminals_cycle[(n-1) % len(terminals_cycle)]
+            adapter = perf.TrainingAdapter(scenes[count], timing=clocks[count])
+        else:
+            adapter = perf.TrainingAdapter(scene, timing=clk)
         adapter.reset(**C.training_seeds(seed, stage, n))
         policy = _sac_policy(name, learner, streams, seed, n)
         alpha = C.alpha_m1(n) if name == 'M1' else recipe['alpha']
@@ -236,10 +263,12 @@ def train_sac_stage(name, seed, root, *, smoke=False, init_paths=None, stop_afte
                    actor_relative_entropy=policy.entropy_sum/policy.entropy_count if policy.entropy_count else None,
                    sac_counts=dict(learner.sac.counts), wall_seconds=time.perf_counter()-started,
                    **C.summarize(episode.metrics))
+        if terminals_cycle:
+            row['terminals_per_region'] = count
         C.append_jsonl(rd/'train.jsonl', row)
         print(f'[{name} seed {seed} {n}/{episodes}] delay={row["truncated_delay_s"]:.4f}s '
               f'cost/s={row["cost_per_s"]:.4f} wall={row["wall_seconds"]:.1f}s', flush=True)
-        if name != 'M1' and n in lower_candidates:
+        if (name != 'M1' and n in lower_candidates) or (name == 'M1' and n % 25 == 0):
             save_state(rd/'ckpt'/f'ep{n:04d}.pt', learner=learner.state_dict(), stage=name, episode=n, seed=seed)
         if n % C.SNAPSHOT_EVERY == 0 or n == episodes:
             save_state(state_path, learner=learner.state_dict(), replay=replay, completed=n,

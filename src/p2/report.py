@@ -7,7 +7,7 @@ import numpy as np
 
 from . import common as C
 
-LABELS = {'Proposed': 'Proposed (HRL)', 'TFOO': 'TFOO (PPO+CVX)', 'TOO': 'TOO (PPO+Equal)',
+LABELS = {'Proposed': 'DH-TPCO', 'TFOO': 'TFOO (PPO+CVX)', 'TOO': 'TOO (PPO+Equal)',
           'NC': 'NC (no cooperation)', 'HoverSAC': 'Hover-SAC', 'CA': 'CA (hover+equal)'}
 METRICS = [('truncated_delay_s', 'Avg. delay (s)'), ('high_truncated_delay_s', 'High-priority delay (s)'),
            ('low_truncated_delay_s', 'Low-priority delay (s)'), ('high_completed_p95_s', 'High p95 (s)'),

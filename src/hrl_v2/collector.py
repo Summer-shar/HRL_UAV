@@ -1,4 +1,5 @@
 """Continuing-service rollout windows with committed, real successors."""
+import os
 import numpy as np
 from .replay import Episode
 from .metrics import finish, snapshot
@@ -75,10 +76,11 @@ def _collect(adapter,policy,*,identity,episode=None,on_event=None,on_tick=None,
         nonlocal sealed
         if episode is not None: episode.successors.append(episode.add_report(report))
         sealed+=1
-        # Keep the existing every-20-lower-decisions trigger on the physical
-        # timeline; changing window length must not restart that counter.
+        # Trigger SAC learning every P2_TRIGGER_S seconds of physical time
+        # (default 10 s: 100 slots at 0.1 s = 90 events per 900 s window).
         completed_lower=adapter.env.step_index//timing.physical_per_lower
-        if on_event is not None and completed_lower%20==0: on_event()
+        trigger_every=max(1, round(float(os.environ.get('P2_TRIGGER_S','5'))/timing.lower_interval))
+        if on_event is not None and completed_lower%trigger_every==0: on_event()
 
     for macro in range(timing.upper_steps):
         if episode is not None:

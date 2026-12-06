@@ -39,12 +39,14 @@ class LiteBatch:
         return values[torch.as_tensor(self.indices, device=device)]
 
     @classmethod
-    def replay(cls, samples):
+    def replay(cls, samples, nstep=1):
         if not samples or any(getattr(s.episode, 'encoder', 'graph') != 'lite' for s in samples):
             raise ValueError('A Lite batch requires only Lite episodes')
         # One fixed assembly/transfer per fit. Sampling itself is unchanged.
-        values = np.stack([s.episode.lower_obs[s.index + offset] for offset in (0, 1) for s in samples])
-        both = cls(values)
+        nstep = max(1, int(nstep))
+        cur = [s.episode.lower_obs[s.index] for s in samples]
+        nxt = [s.episode.lower_obs[min(s.index + nstep, len(s.episode.rewards))] for s in samples]
+        both = cls(np.stack(cur + nxt))
         return both[:len(samples)], both[len(samples):]
 
     @classmethod

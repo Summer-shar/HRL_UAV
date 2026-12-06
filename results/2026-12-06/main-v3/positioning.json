@@ -1,0 +1,33 @@
+{
+  "warmup_s": 60,
+  "by_method": {
+    "Proposed": {
+      "spread_ratio": 1.119471832796925,
+      "tracking_m": 92.92221230159966,
+      "lean_light_m": 0.5042768256328467,
+      "lean_heavy_m": -18.598210924786894,
+      "runs": 60
+    },
+    "TFOO": {
+      "spread_ratio": 1.192669150354404,
+      "tracking_m": 89.24129782118244,
+      "lean_light_m": -16.12392208477574,
+      "lean_heavy_m": -20.28489533932442,
+      "runs": 60
+    },
+    "TOO": {
+      "spread_ratio": 0.785867372488924,
+      "tracking_m": 98.52744035380927,
+      "lean_light_m": 77.38000422846697,
+      "lean_heavy_m": 23.97864746535639,
+      "runs": 60
+    },
+    "NC": {
+      "spread_ratio": 1.2146857122905435,
+      "tracking_m": 172.05252745880327,
+      "lean_light_m": -16.44489645508084,
+      "lean_heavy_m": 3.855376580735581,
+      "runs": 60
+    }
+  }
+}

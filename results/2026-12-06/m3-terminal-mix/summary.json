@@ -1,0 +1,79 @@
+{
+  "seed": 4101,
+  "test_scenarios": [
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60
+  ],
+  "results": {
+    "13": {
+      "v3": {
+        "truncated_delay_s": 0.5450796936907496,
+        "high_truncated_delay_s": 0.409895674223473,
+        "low_truncated_delay_s": 1.0430995121767304,
+        "cost_per_s": 5.56220118738953,
+        "energy_w_compute_comm": 234.45865696164253,
+        "unfinished_rate": 0.000980169985220173
+      },
+      "mixed": {
+        "truncated_delay_s": 0.5357246538250449,
+        "high_truncated_delay_s": 0.396799845116543,
+        "low_truncated_delay_s": 1.0473949810561836,
+        "cost_per_s": 5.492074790622418,
+        "energy_w_compute_comm": 233.96685958579852,
+        "unfinished_rate": 0.0010273787838418389
+      },
+      "mixed_minus_v3": {
+        "truncated_delay_s": -0.00935503986570474,
+        "high_truncated_delay_s": -0.013095829106930024,
+        "low_truncated_delay_s": 0.0042954688794532014,
+        "cost_per_s": -0.07012639676711174,
+        "energy_w_compute_comm": -0.4917973758440155,
+        "unfinished_rate": 4.720879862166595e-05
+      }
+    },
+    "15": {
+      "v3": {
+        "truncated_delay_s": 1.1801951066177045,
+        "high_truncated_delay_s": 0.6365000541810111,
+        "low_truncated_delay_s": 3.2288324821589467,
+        "cost_per_s": 11.780950272607086,
+        "energy_w_compute_comm": 272.92812361603524,
+        "unfinished_rate": 0.0038567366808777777
+      },
+      "mixed": {
+        "truncated_delay_s": 1.2564108596511951,
+        "high_truncated_delay_s": 0.6248702847224618,
+        "low_truncated_delay_s": 3.626317003807294,
+        "cost_per_s": 12.407344327890204,
+        "energy_w_compute_comm": 271.9678730771332,
+        "unfinished_rate": 0.005058242229928975
+      },
+      "mixed_minus_v3": {
+        "truncated_delay_s": 0.0762157530334906,
+        "high_truncated_delay_s": -0.011629769458549322,
+        "low_truncated_delay_s": 0.39748452164834713,
+        "cost_per_s": 0.626394055283118,
+        "energy_w_compute_comm": -0.9602505389020166,
+        "unfinished_rate": 0.0012015055490511976
+      }
+    }
+  }
+}

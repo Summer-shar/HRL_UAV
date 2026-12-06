@@ -122,7 +122,7 @@
     },
     "time": {
       "physical_s": 0.1,
-      "routing_s": 0.5,
+      "routing_s": 0.1,
       "motion_s": 5.0,
       "history_s": 10.0,
       "report_window_s": 900.0
@@ -155,7 +155,7 @@
       "holding_weight": 0.9,
       "holding_reference_task_s": 10.0,
       "energy_reference_j": 14.0,
-      "gamma_per_routing_frame": 0.99,
+      "gamma_per_routing_frame": 0.9979919677734659,
       "energy_mode": "deployment_segment_propulsion",
       "propulsion_weight": 0.005
     },

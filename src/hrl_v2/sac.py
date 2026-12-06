@@ -1,6 +1,7 @@
 """Hybrid SAC: only true termination suppresses successor bootstrapping."""
 import copy
 import json
+import os
 from contextlib import ExitStack
 import numpy as np
 import torch
@@ -8,6 +9,12 @@ from torch import nn
 from .hybrid_simplex import sample, surrogate, action_features
 from .prepared import PreparedBatch, history_scope
 from .replay import resolve
+from .lite_networks import ROW_MASK
+from .lite_observation import active_rows
+
+NSTEP = max(1, int(os.environ.get('P2_NSTEP', '1')))
+TARGET_TAU = float(os.environ.get('P2_TARGET_TAU', '0.01'))
+CRITIC_ALPHA_MODE = os.environ.get('P2_CRITIC_ALPHA', 'sym')  # 'sym' or 'legacy'
 
 
 def actor_batch(actor,states):
@@ -41,7 +48,7 @@ class SAC:
             for module in target.modules():
                 if isinstance(module,nn.GRU): module.flatten_parameters()
         self.target1.requires_grad_(False); self.target2.requires_grad_(False)
-        self.actor_optimizer=torch.optim.Adam(actor.parameters(),lr=1e-4,betas=(.9,.999),eps=1e-8)
+        self.actor_optimizer=torch.optim.Adam(actor.parameters(),lr=5e-5,betas=(.9,.999),eps=1e-8)
         self.critic_optimizer=torch.optim.Adam(list(q1.parameters())+list(q2.parameters()),lr=3e-4,betas=(.9,.999),eps=1e-8)
         self.counts=dict(triggers=0,skipped=0,events=0,critic_fits=0,actor_updates=0,target_updates=0)
         self.version=0
@@ -54,10 +61,23 @@ class SAC:
     def _critic_targets(self,samples,successors,alpha,streams,device):
         """Sample targets in original replay slots, including terminal holes."""
         targets=[]
+        critic_alpha=alpha if CRITIC_ALPHA_MODE=='sym' else alpha*(1.0-self.gamma)/0.01
         for start in range(0,len(samples),self.microbatch_size):
             batch=samples[start:start+self.microbatch_size]
-            target=torch.tensor([s.episode.rewards[s.index] for s in batch],device=device,dtype=torch.float64)
-            live=[i for i,s in enumerate(batch) if not s.episode.terminated[s.index]]
+            if NSTEP==1:
+                target=torch.tensor([s.episode.rewards[s.index] for s in batch],device=device,dtype=torch.float64)
+                steps=None
+            else:
+                r_list=[]; s_list=[]
+                for s in batch:
+                    end=min(s.index+NSTEP,len(s.episode.rewards))
+                    acc=0.; g=1.
+                    for k in range(s.index,end):
+                        acc+=g*s.episode.rewards[k]; g*=self.gamma
+                    r_list.append(acc); s_list.append(end-s.index)
+                target=torch.tensor(r_list,device=device,dtype=torch.float64)
+                steps=s_list
+            live=[i for i,s in enumerate(batch) if not s.episode.terminated[min(s.index+NSTEP-1,len(s.episode.terminated)-1)]]
             if live:
                 following=successors.select([start+i for i in live])
                 logits,kappa=actor_batch(self.actor,following)
@@ -65,15 +85,18 @@ class SAC:
                 features=shared_action_features(actions,(self.target1,self.target2),device)
                 a=self.target1.value_features(encode_batch(self.target1,following),features)
                 b=self.target2.value_features(encode_batch(self.target2,following),features)
-                target[live]+=self.gamma*(torch.minimum(a,b).double()-alpha*ell.sum(-1).to(device))
+                entropy=ell
+                if ROW_MASK: entropy=ell*active_rows(encode_batch(self.target1,following)).to(ell)
+                disc=self.gamma if steps is None else torch.tensor([self.gamma**steps[i] for i in live],device=device,dtype=torch.float64)
+                target[live]+=disc*(torch.minimum(a,b).double()-critic_alpha*entropy.sum(-1).to(device))
             targets.append(target)
         return torch.cat(targets)
 
     def _critic_fit(self,samples,alpha,streams):
         self.critic_optimizer.zero_grad(set_to_none=True)
         device=next(self.q1.parameters()).device
-        states,successors=PreparedBatch.replay(samples)
-        live_states=successors.select([i for i,s in enumerate(samples) if not s.episode.terminated[s.index]])
+        states,successors=PreparedBatch.replay(samples,nstep=NSTEP)
+        live_states=successors.select([i for i,s in enumerate(samples) if not s.episode.terminated[min(s.index+NSTEP-1,len(s.episode.terminated)-1)]])
         residuals=[[],[]]
         with ExitStack() as scopes:
             tapes=[scopes.enter_context(history_scope(q.encoder,states)) for q in (self.q1,self.q2)]
@@ -128,10 +151,12 @@ class SAC:
                                              self.q2.value_features(e2,features,p2)).to("cpu",dtype=torch.float64)
                     logits,kappa=actor_batch(self.actor,current)
                     weights=logits.new_tensor([s.weight for s in batch])
-                    loss=surrogate(logits,kappa,critic,alpha,streams,weights)*len(batch)/len(samples)
+                    mask=active_rows(e1).to("cpu",dtype=torch.float64) if ROW_MASK else None
+                    loss=surrogate(logits,kappa,critic,alpha,streams,weights,row_mask=mask)*len(batch)/len(samples)
                     loss.backward(); surrogate_values.append(loss.detach())
                     with torch.no_grad():
                         action,_,ell=sample(logits.detach(),kappa.detach(),streams,100)
+                        if mask is not None: ell=ell*mask
                         value=alpha*ell.sum(-1)-critic(action)
                         objective.append(weights*value)
                 if tape is not None: tape.backward()
@@ -154,6 +179,6 @@ class SAC:
             actor=self._actor_fit(replay.sample(streams.numpy),alpha,streams)
         with torch.no_grad():
             for target,current in ((self.target1,self.q1),(self.target2,self.q2)):
-                for a,b in zip(target.parameters(),current.parameters()): a.lerp_(b,.005)
+                for a,b in zip(target.parameters(),current.parameters()): a.lerp_(b,TARGET_TAU)
         self.counts["target_updates"]+=1
         return dict(skipped=False,critics=fits,actor=actor)

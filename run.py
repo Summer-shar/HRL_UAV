@@ -297,9 +297,9 @@ def check_env(out):
     adapter.reset(**C.scenario_seeds('test', 21))
     for _ in range(4):
         adapter.start_macro(np.zeros(6))
-        for _ in range(10):
+        for _ in range(adapter.timing.lower_per_upper):
             adapter.prepare()
-            for _ in range(5):
+            for _ in range(adapter.timing.physical_per_lower):
                 adapter.step(np.full((2, 3, 3), 1/3))
     print(f'simulator: 20 s of the nominal scene in {time.perf_counter()-t0:.1f} s, '
           f'{adapter.env.physics.M} terminals')

@@ -34,8 +34,11 @@ def action_features(actions, device):
     return features.to(device), error
 
 
-def surrogate(logits, concentration, critic, alpha, streams, weights=None):
-    """42 candidate heads in one call; six row contributions are SUMMED."""
+def surrogate(logits, concentration, critic, alpha, streams, weights=None, row_mask=None):
+    """42 candidate heads in one call; six row contributions are SUMMED.
+
+    row_mask (B x 6, optional): rows without tasks to split contribute nothing.
+    """
     _validate(logits, concentration)
     with streams.fork("ratio",100):
         faces, cont = all_face_samples(concentration)
@@ -49,7 +52,10 @@ def surrogate(logits, concentration, critic, alpha, streams, weights=None):
     values = critic(candidates.flatten(1,2))
     if values.shape != (logits.shape[0],42):
         raise ValueError("Candidate critic must return B x 42")
-    loss = (q * (alpha*(logq+math.log(7)+cont)-values.reshape(-1,6,7))).sum((1,2))
+    rows = (q * (alpha*(logq+math.log(7)+cont)-values.reshape(-1,6,7))).sum(2)
+    if row_mask is not None:
+        rows = rows * row_mask.detach().to(rows)
+    loss = rows.sum(1)
     if weights is not None:
         loss = loss * weights.detach().to(loss)
     return loss.mean()

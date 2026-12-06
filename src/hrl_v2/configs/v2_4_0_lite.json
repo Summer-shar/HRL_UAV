@@ -12,7 +12,7 @@
     "control_telemetry": "synchronous causal full service reports; overhead uncharged, as explicit idealized assumption",
     "rollout_seconds": 900,
     "physical_dt": 0.1,
-    "lower_interval": 0.5,
+    "lower_interval": 0.1,
     "upper_interval": 5
   },
   "objective": {
@@ -23,7 +23,7 @@
     "holding_coefficient": 0.09,
     "energy_coefficient": 0.007142857142857143,
     "reward_scale": 100.0,
-    "gamma_micro": 0.99,
+    "gamma_micro": 0.9979919677734659,
     "gamma_macro": 0.9043820750088044,
     "independent_completion_delay_penalty": false,
     "queue_shaping": false,
@@ -141,7 +141,7 @@
     "grad_clip_norm": 1.0,
     "critic_heads": 2,
     "target_tau": 0.005,
-    "learn_every_routing_frames": 20,
+    "learn_every_routing_frames": 100,
     "critic_fits_per_event": 2,
     "resample_batch_and_target_between_fits": true,
     "actor_every_events": 2,
@@ -308,7 +308,7 @@
     "note": "Technical configuration confirmations are not authorization to launch research training. Each 900 s window resets to an independent scenario and ends by truncation with a real successor from the pre-reset trajectory; no cross-window physical checkpoint is needed. Gamma/lambda are candidate baseline values, not claimed optimal or performance-accepted. Schedule and network numbers unchanged."
   },
   "encoder": "lite",
-  "observation_version": "lite_110_729_v2_2_1",
+  "observation_version": "lite_80_405_dual_v1",
   "physics": {
     "u2u_model": "paper_eq13_per_uav_budget",
     "terminal_mobility": {

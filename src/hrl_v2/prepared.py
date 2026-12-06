@@ -63,10 +63,10 @@ class PreparedBatch:
         return cached[:cursor]
 
     @classmethod
-    def replay(cls,samples):
+    def replay(cls,samples,nstep=1):
         if samples and getattr(samples[0].episode,"encoder","graph")=="lite":
             from .lite_batch import LiteBatch
-            return LiteBatch.replay(samples)
+            return LiteBatch.replay(samples,nstep=nstep)
         if any(getattr(s.episode,"encoder","graph")!="graph" for s in samples):
             raise ValueError("Cannot mix graph and Lite replay")
         from .replay import unpack
